@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TinyLM-30M · Blood Inference</title>
+<style>
+  :root {
+    --bg: #06080d; --panel: #0c1019; --line: #1c2a36;
+    --cyan: #22e6dc; --pink: #ff5ccf; --amber: #ffd166; --green: #8cf59a;
+    --text: #dfeaf0; --dim: #6f8794;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; background:
+      radial-gradient(1000px 500px at 80% -10%, rgba(34,230,220,.13), transparent 60%),
+      radial-gradient(900px 500px at 10% 110%, rgba(255,92,207,.10), transparent 60%),
+      var(--bg);
+    color: var(--text); font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  }
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 34px 20px 60px; }
+  header { display: flex; align-items: baseline; justify-content: space-between; gap: 14px; flex-wrap: wrap; }
+  h1 { margin: 0; font-size: clamp(26px, 4vw, 42px); letter-spacing: .04em; font-weight: 800; }
+  h1 span { color: var(--cyan); }
+  .badge { font-size: 12px; color: var(--green); border: 1px solid rgba(140,245,154,.4); padding: 4px 10px; border-radius: 999px; letter-spacing: .1em; }
+  .sub { color: var(--dim); font-size: 13px; margin: 8px 0 26px; line-height: 1.5; }
+  .grid { display: grid; grid-template-columns: 1.35fr .65fr; gap: 16px; }
+  @media (max-width: 840px) { .grid { grid-template-columns: 1fr; } }
+  .card { background: rgba(12,16,25,.88); border: 1px solid var(--line); border-radius: 14px; padding: 18px; box-shadow: 0 20px 60px rgba(0,0,0,.35); }
+  label { display: block; font-size: 11px; letter-spacing: .16em; color: var(--pink); margin-bottom: 8px; }
+  textarea { width: 100%; min-height: 92px; resize: vertical; background: #070b12; color: var(--text); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; font: inherit; font-size: 14px; line-height: 1.5; outline: none; }
+  textarea:focus { border-color: rgba(34,230,220,.6); box-shadow: 0 0 0 3px rgba(34,230,220,.12); }
+  .row { display: flex; gap: 12px; align-items: center; margin-top: 14px; flex-wrap: wrap; }
+  button { cursor: pointer; border: 0; border-radius: 10px; padding: 11px 20px; font: inherit; font-weight: 700; letter-spacing: .04em; background: linear-gradient(135deg, var(--cyan), #2aa8ff); color: #031018; transition: transform .08s, filter .15s; }
+  button:hover { filter: brightness(1.08); } button:active { transform: translateY(1px); }
+  button:disabled { opacity: .5; cursor: wait; }
+  button.ghost { background: transparent; border: 1px solid var(--line); color: var(--text); font-weight: 500; }
+  input[type=range] { accent-color: var(--cyan); width: 150px; }
+  .tokens { font-size: 13px; color: var(--dim); }
+  .chips { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
+  .chip { font-size: 12px; border: 1px solid var(--line); color: var(--cyan); border-radius: 999px; padding: 5px 11px; cursor: pointer; background: rgba(34,230,220,.05); }
+  .chip:hover { border-color: rgba(34,230,220,.5); }
+  .out { margin-top: 16px; background: #070b12; border: 1px solid var(--line); border-radius: 10px; padding: 14px; min-height: 210px; white-space: pre-wrap; word-break: break-word; font-size: 13.5px; line-height: 1.65; color: #c9f6f3; max-height: 520px; overflow-y: auto; }
+  .out .caret { display: inline-block; width: 8px; height: 15px; background: var(--cyan); vertical-align: -2px; animation: blink 1s steps(1) infinite; }
+  @keyframes blink { 50% { opacity: 0; } }
+  .meta { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--dim); margin-top: 10px; }
+  .meta b { color: var(--amber); font-weight: 600; }
+  .side h2 { font-size: 12px; letter-spacing: .16em; color: var(--pink); margin: 0 0 12px; }
+  .kv { display: flex; justify-content: space-between; gap: 10px; font-size: 12.5px; padding: 7px 0; border-bottom: 1px dashed var(--line); }
+  .kv span:first-child { color: var(--dim); }
+  .kv span:last-child { color: var(--text); text-align: right; }
+  .note { font-size: 12px; color: var(--dim); line-height: 1.6; margin-top: 14px; }
+  .err { color: #ff8a8a; }
+  footer { margin-top: 22px; font-size: 11.5px; color: var(--dim); text-align: center; letter-spacing: .06em; }
+  a { color: var(--cyan); text-decoration: none; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Tiny<span>LM</span>-30M <small style="font-size:.42em;color:var(--dim);font-weight:400">// blood inference</small></h1>
+    <span class="badge" id="health">● checking blood server…</span>
+  </header>
+  <div class="sub">A 29.5M-parameter language model trained from scratch on the <b>AIA Engineering Annual Report FY2024-25</b>, running in a pure-Blood CPU server. Prompt → greedy continuation.</div>
+
+  <div class="grid">
+    <div class="card">
+      <label for="prompt">PROMPT</label>
+      <textarea id="prompt">AIA Engineering Limited</textarea>
+      <div class="chips">
+        <span class="chip" data-p="AIA Engineering Limited">AIA Engineering Limited</span>
+        <span class="chip" data-p="Notes to the standalone financial statements for the year ended 31 March, 2025 (Contd.)">Notes to the standalone financial statements…</span>
+        <span class="chip" data-p="###### **NOTE 42:">NOTE 42</span>
+        <span class="chip" data-p="NOTICE is hereby given that the Annual General Meeting">AGM notice</span>
+      </div>
+      <div class="row">
+        <button id="go">Generate ▸</button>
+        <button class="ghost" id="clear">Clear</button>
+        <label for="maxTok" style="margin:0;color:var(--dim)">TOKENS</label>
+        <input id="maxTok" type="range" min="8" max="512" step="8" value="48">
+        <span class="tokens" id="tokVal">48</span>
+      </div>
+      <div class="out" id="out"><span style="color:var(--dim)">Output appears here…</span></div>
+      <div class="meta" id="meta"></div>
+    </div>
+
+    <div class="card side">
+      <h2>MODEL</h2>
+      <div class="kv"><span>params</span><span>29,545,472</span></div>
+      <div class="kv"><span>layers / width</span><span>8 × 512</span></div>
+      <div class="kv"><span>heads</span><span>8 × 64</span></div>
+      <div class="kv"><span>FFN</span><span>2,048</span></div>
+      <div class="kv"><span>vocab</span><span>8,192 (byte BPE)</span></div>
+      <div class="kv"><span>context</span><span>256 tokens</span></div>
+      <div class="kv"><span>val loss / ppl</span><span>3.680 / 39.64</span></div>
+      <div class="kv"><span>train steps</span><span>550 (MPS)</span></div>
+      <div class="kv"><span>weights</span><span>118.2 MB f32</span></div>
+      <div class="kv"><span>runtime</span><span>pure Blood, no FFI</span></div>
+      <div class="note">This model was trained on one document only — it recites the annual report's notes, tables and boilerplate. It is not a general assistant. Inference is greedy decoding (~0.2 s per token), and the whole model is loaded per request so the server stays stateless.</div>
+    </div>
+  </div>
+  <footer>POST /generate · GET /health · served by <code>blood/tinylm-infer</code> on 127.0.0.1</footer>
+</div>
+
+<script>
+const promptEl = document.getElementById('prompt');
+const outEl = document.getElementById('out');
+const metaEl = document.getElementById('meta');
+const goEl = document.getElementById('go');
+const maxTok = document.getElementById('maxTok');
+const tokVal = document.getElementById('tokVal');
+maxTok.addEventListener('input', () => tokVal.textContent = maxTok.value);
+document.querySelectorAll('.chip').forEach(c => c.addEventListener('click', () => { promptEl.value = c.dataset.p; promptEl.focus(); }));
+document.getElementById('clear').addEventListener('click', () => { outEl.innerHTML = '<span style="color:var(--dim)">Output appears here…</span>'; metaEl.textContent = ''; });
+
+fetch('/health').then(r => r.json()).then(j => {
+  document.getElementById('health').textContent = '● blood online · ' + j.model;
+}).catch(() => {
+  const h = document.getElementById('health'); h.textContent = '● server offline'; h.style.color = '#ff8a8a'; h.style.borderColor = '#ff8a8a66';
+});
+
+let running = false;
+async function generate() {
+  if (running) return;
+  const prompt = promptEl.value;
+  if (!prompt.trim()) { promptEl.focus(); return; }
+  running = true; goEl.disabled = true;
+  outEl.innerHTML = '<span style="color:var(--dim)">Blood is loading the brain and thinking… (~0.2 s / token)</span>';
+  metaEl.textContent = '';
+  const t0 = performance.now();
+  try {
+    const res = await fetch('/generate', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ prompt, max_tokens: parseInt(maxTok.value, 10) })
+    });
+    if (!res.ok) throw new Error('HTTP ' + res.status + ': ' + (await res.text()));
+    const data = await res.json();
+    outEl.textContent = '';
+    await typeOut(data.text, data.prompt.length);
+    metaEl.innerHTML = `<span>prompt tokens <b>${data.prompt_tokens}</b></span><span>generated <b>${data.generated_tokens}</b></span><span>total <b>${data.total_tokens}</b></span><span>server <b>${data.elapsed_ms} ms</b></span><span>client <b>${Math.round(performance.now() - t0)} ms</b></span>`;
+  } catch (e) {
+    outEl.innerHTML = '<span class="err">' + String(e) + '</span>';
+  } finally {
+    running = false; goEl.disabled = false;
+  }
+}
+function typeOut(text, skip) {
+  return new Promise(resolve => {
+    let i = Math.min(skip, text.length);
+    outEl.textContent = text.slice(0, i);
+    const caret = document.createElement('span'); caret.className = 'caret'; outEl.appendChild(caret);
+    const timer = setInterval(() => {
+      i = Math.min(text.length, i + 3);
+      outEl.textContent = text.slice(0, i);
+      outEl.appendChild(caret);
+      outEl.scrollTop = outEl.scrollHeight;
+      if (i >= text.length) { clearInterval(timer); resolve(); }
+    }, 12);
+  });
+}
+goEl.addEventListener('click', generate);
+promptEl.addEventListener('keydown', e => { if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') generate(); });
+</script>
+</body>
+</html>

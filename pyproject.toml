@@ -1,0 +1,24 @@
+[project]
+name = "tinylm"
+version = "0.1.0"
+description = "TinyLM: a from-scratch decoder-only language model trained in PyTorch, run by a pure-Blood CPU inference engine."
+requires-python = ">=3.11"
+dependencies = [
+    "torch>=2.5",
+    "pymupdf4llm>=0.0.10",
+    "numpy>=1.26",
+]
+
+[tool.uv]
+# dev-only tools are installed ad hoc with `uv pip install pytest`
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["python"]
+
+[tool.pytest.ini_options]
+pythonpath = ["python"]
+testpaths = ["tests"]

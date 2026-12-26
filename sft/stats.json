@@ -1,0 +1,16 @@
+{
+  "total_pairs": 820,
+  "train": 738,
+  "dev": 82,
+  "notes_facts_unambiguous": 353,
+  "facts_total": 455,
+  "by_source": {
+    "notes": 648,
+    "statement": 172
+  },
+  "categories": [
+    "notes",
+    "statement"
+  ],
+  "leakage_filter": "removed any pair whose answer matches one of 162 golden answer forms"
+}

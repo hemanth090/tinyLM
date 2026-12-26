@@ -1,0 +1,42 @@
+# MiniGLM-15M: scaled-up GLM-5.4-style Loop Transformer (for genuine closed-book QA capacity).
+# prelude 2 + loop block 4 (run 2x with per-token gates) + coda 2 = 8 physical layers, 12 effective.
+# RMSNorm, RoPE, SwiGLU (hidden 1152), bias-free, tied embeddings, context 512, vocab 4096.
+# Expected parameter count: 16,915,586.
+
+[model]
+name = "mini-glm-15m"
+arch = "mini_glm"
+vocab_size = 4096
+context_length = 512
+n_layers = 8
+d_model = 384
+n_heads = 6
+ffn_hidden = 1152
+dropout = 0.1
+layernorm_eps = 1e-5
+tie_embeddings = true
+prelude_layers = 2
+loop_layers = 4
+coda_layers = 2
+loop_iters = 2
+gate_init_bias = -2.0
+expected_params = 16915586
+
+[tokenizer]
+vocab_size = 4096
+pretokenizer = "gpt2"
+
+[train]
+batch_size = 16
+lr = 1.0e-3
+min_lr = 1.0e-4
+warmup_steps = 80
+weight_decay = 0.1
+grad_clip = 1.0
+max_steps = 800
+eval_every = 100
+eval_batches = 20
+sample_every = 200
+val_fraction = 0.08
+seed = 1337
+device = "mps"

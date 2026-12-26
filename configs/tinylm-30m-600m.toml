@@ -1,0 +1,36 @@
+# TinyLM-30M trained on ~600M tokens (FineWeb-Edu sample) on a Colab GPU.
+# Same architecture as tinylm-30m — only the data scale & schedule change.
+# Expected parameter count: 29,545,472.
+# 600M tokens / (batch 64 x 256) = 36,622 steps.
+
+[model]
+name = "tinylm-30m-600m"
+vocab_size = 8192
+context_length = 256
+n_layers = 8
+d_model = 512
+n_heads = 8
+ffn_hidden = 2048
+dropout = 0.1
+layernorm_eps = 1e-5
+tie_embeddings = true
+expected_params = 29545472
+
+[tokenizer]
+vocab_size = 8192
+pretokenizer = "gpt2"
+
+[train]
+batch_size = 64
+lr = 1.0e-3
+min_lr = 1.0e-4
+warmup_steps = 1000
+weight_decay = 0.1
+grad_clip = 1.0
+max_steps = 36622
+eval_every = 1000
+eval_batches = 50
+sample_every = 5000
+val_fraction = 0.05
+seed = 1337
+device = "cuda"

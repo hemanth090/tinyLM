@@ -1,0 +1,11 @@
+{
+  "total": 100,
+  "by_category": {
+    "company": 15,
+    "financials": 20,
+    "governance": 12,
+    "brsr": 20,
+    "operations": 8,
+    "notes": 25
+  }
+}

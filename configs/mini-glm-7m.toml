@@ -1,0 +1,42 @@
+# MiniGLM-7M: a tiny GLM-5.4-style Loop Transformer for one clean 300-page PDF.
+# Layout: prelude 2 + loop block 3 (run 3x with gated progressive updates) + coda 2.
+# Modern parts: RMSNorm, RoPE (no position table), SwiGLU, bias-free linears, tied head.
+# Expected parameter count: 7,016,963 (verified in code at startup).
+
+[model]
+name = "mini-glm-7m"
+arch = "mini_glm"
+vocab_size = 4096
+context_length = 1024
+n_layers = 7
+d_model = 256
+n_heads = 4
+ffn_hidden = 768
+dropout = 0.15
+layernorm_eps = 1e-5
+tie_embeddings = true
+prelude_layers = 2
+loop_layers = 3
+coda_layers = 2
+loop_iters = 3
+gate_init_bias = -2.0
+expected_params = 7016963
+
+[tokenizer]
+vocab_size = 4096
+pretokenizer = "gpt2"
+
+[train]
+batch_size = 8
+lr = 1.0e-3
+min_lr = 1.0e-4
+warmup_steps = 100
+weight_decay = 0.1
+grad_clip = 1.0
+max_steps = 1200
+eval_every = 50
+eval_batches = 20
+sample_every = 200
+val_fraction = 0.08
+seed = 1337
+device = "mps"

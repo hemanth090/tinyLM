@@ -1,0 +1,36 @@
+# TinyLM-30M: the main model for training on the AIA Engineering annual report.
+# 8 blocks x 512 wide, 8 heads x 64, FFN 2048, vocab 8192, context 256, tied embeddings.
+# Expected parameter count: 29,545,472 (verified in code at startup).
+
+[model]
+name = "tinylm-30m"
+vocab_size = 8192
+context_length = 256
+n_layers = 8
+d_model = 512
+n_heads = 8
+ffn_hidden = 2048
+dropout = 0.1
+layernorm_eps = 1e-5
+tie_embeddings = true
+expected_params = 29545472
+
+[tokenizer]
+# byte-level BPE: 256 raw bytes + (vocab_size - 256) merges
+vocab_size = 8192
+pretokenizer = "gpt2"
+
+[train]
+batch_size = 32
+lr = 3.0e-4
+min_lr = 3.0e-5
+warmup_steps = 100
+weight_decay = 0.1
+grad_clip = 1.0
+max_steps = 1500
+eval_every = 100
+eval_batches = 20
+sample_every = 250
+val_fraction = 0.05
+seed = 1337
+device = "mps"

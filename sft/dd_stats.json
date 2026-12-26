@@ -1,0 +1,15 @@
+{
+  "raw_records": 491,
+  "kept": 391,
+  "train": 352,
+  "dev": 39,
+  "filter": {
+    "raw": 491,
+    "kept": 391,
+    "rejected_golden_answer_overlap": 49,
+    "rejected_answer_not_in_passage": 31,
+    "rejected_judge": 20
+  },
+  "unique_answers": 353,
+  "pages_covered": 261
+}

@@ -1,0 +1,165 @@
+namespace tinylm
+
+const ROUTE_INDEX: u32 = 1u32
+const ROUTE_HEALTH: u32 = 2u32
+const ROUTE_GENERATE: u32 = 3u32
+const ROUTE_FAVICON: u32 = 4u32
+
+@derive(std.Json)
+pub struct GenerateBody {
+    pub prompt: str
+    pub max_tokens: Option<u64> = Option.None
+}
+
+@derive(std.Json)
+pub struct GenerateResponse {
+    pub text: str
+    pub prompt: str
+    pub prompt_tokens: u64
+    pub generated_tokens: u64
+    pub total_tokens: u64
+    pub elapsed_ms: u64
+}
+
+@derive(std.Json)
+pub struct HealthResponse {
+    pub status: str
+    pub model: str
+    pub vocab_size: u64
+    pub context_length: u64
+}
+
+fn server_error(code: str, message: str) -> http.Response {
+    http.Response.error_json(500u16, code, message)
+        .with_header("Cache-Control", "no-store")
+}
+
+/// HTTP adapter over TinyLM inference. Stateless: the model is loaded per request
+/// from `dir`, so there is no shared mutable state to lock.
+layer TinylmApp(dir: str, web: str): http.App needs { std.sys.Fs } {
+    fn routes(mut b: http.RouterBuilder) fails { http.RouteConflict } {
+        b.add(http.Method.Get, "/", ROUTE_INDEX)?
+        b.add(http.Method.Get, "/health", ROUTE_HEALTH)?
+        b.add(http.Method.Post, "/generate", ROUTE_GENERATE)?
+        b.add(http.Method.Get, "/favicon.ico", ROUTE_FAVICON)?
+    }
+
+    fn handle(mut req: http.Request) -> http.Response {
+        if http.Request.route_id(req) == ROUTE_FAVICON {
+            return http.Response.no_content()
+        }
+        if http.Request.route_id(req) == ROUTE_INDEX {
+            let html = try { std.sys.Fs.read_text(web)? } catch {
+                std.sys.IoError { .. } => return http.Response.text(500u16, "web/index.html not found"),
+                std.Malformed { .. } => return http.Response.text(500u16, "web/index.html is not valid utf-8"),
+            }
+            return http.Response.bytes(200u16, std.bytes.of_str(html))
+                .with_header("Content-Type", "text/html; charset=utf-8")
+                .with_header("Cache-Control", "no-store")
+        }
+        if http.Request.route_id(req) == ROUTE_HEALTH {
+            let manifest = try { load_manifest("${dir}/manifest.json")? } catch {
+                std.sys.IoError { .. } => return server_error("manifest_io", "cannot read manifest.json"),
+                std.Malformed { .. } => return server_error("manifest_malformed", "manifest.json is malformed"),
+                std.json.Bad { .. } => return server_error("manifest_json", "manifest.json is not valid json"),
+            }
+            return http.Response.json(200u16, HealthResponse {
+                status: "ok",
+                model: manifest.model.name.clone(),
+                vocab_size: manifest.model.vocab_size,
+                context_length: manifest.model.context_length,
+            })
+        }
+        if http.Request.route_id(req) == ROUTE_GENERATE {
+            let body: GenerateBody = try {
+                std.json.decode_bytes<GenerateBody>(req.body_bytes())?
+            } catch {
+                _ => return http.Response.error_json(400u16, "invalid_json", "body must be JSON: {\"prompt\": str, \"max_tokens\": n}"),
+            }
+            if body.prompt.len() == 0 {
+                return http.Response.error_json(400u16, "empty_prompt", "prompt must not be empty")
+            }
+            let max_tokens = body.max_tokens ?? 32u64
+            if max_tokens == 0 || max_tokens > 512 {
+                return http.Response.error_json(400u16, "bad_max_tokens", "max_tokens must be 1..512")
+            }
+            let t0 = std.perf.now_ns()
+            let model = try { load_model(dir)? } catch {
+                std.sys.IoError { .. } => return server_error("model_io", "cannot read model files"),
+                std.Malformed { .. } => return server_error("model_malformed", "model files are malformed"),
+                std.json.Bad { .. } => return server_error("model_json", "manifest.json is not valid json"),
+            }
+            let tok = try { load_tokenizer("${dir}/tokenizer.json")? } catch {
+                std.sys.IoError { .. } => return server_error("tokenizer_io", "cannot read tokenizer.json"),
+                std.Malformed { .. } => return server_error("tokenizer_malformed", "tokenizer.json is malformed"),
+                std.json.Bad { .. } => return server_error("tokenizer_json", "tokenizer.json is not valid json"),
+            }
+            let prompt_tokens = encode(tok, body.prompt)
+            if prompt_tokens.len() == 0 {
+                return http.Response.error_json(400u16, "empty_prompt", "prompt encoded to zero tokens")
+            }
+            let ids = generate_greedy(model, tok, body.prompt, max_tokens)
+            let text = decode(tok, ids)
+            let elapsed_ms = (std.perf.now_ns() - t0) / 1000000u64
+            let total = ids.len()
+            return http.Response.json(200u16, GenerateResponse {
+                text,
+                prompt: body.prompt.clone(),
+                prompt_tokens: prompt_tokens.len(),
+                generated_tokens: total - prompt_tokens.len(),
+                total_tokens: total,
+                elapsed_ms,
+            })
+                .with_header("Cache-Control", "no-store")
+        }
+        http.Response.error_json(404u16, "not_found", "route not found")
+    }
+}
+
+pub fn serve(dir: str, web: str, port: u64) -> u8 needs { std.sys.Fs, std.sys.Stdio, std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Signals, std.tasks.Tasks } {
+    if port == 0 || port > 65535 {
+
+        std.sys.Stdio.eprintln("tinylm-infer: --port must be 1..65535")
+        return 2
+    }
+    let listener = try {
+        http.listen_on(http.LOOPBACK, port.to_u16())?
+    } catch {
+        std.sys.IoError { .. } => {
+            std.sys.Stdio.eprintln("tinylm-infer: cannot listen on 127.0.0.1:${port}")
+            return 1
+        }
+    }
+    defer { std.sys.Net.close(move listener) ?? () }
+    let signals = try {
+        std.sys.Signals.open([.Int, .Term])?
+    } catch {
+        std.sys.IoError { .. } => {
+            std.sys.Stdio.eprintln("tinylm-infer: cannot open signal watcher")
+            return 1
+        }
+    }
+    defer signals.close() ?? ()
+    let options = http.ServeOptions {
+        addr: http.LOOPBACK,
+        config: http.Config { max_body: 65536u64 },
+        max_conns: 64u64,
+        drain_ms: 2000u64,
+    }
+    std.sys.Stdio.eprintln("tinylm-infer listening on http://127.0.0.1:${port} (model: ${dir})")
+    provide { TinylmApp(dir, web) } {
+        try {
+            http.serve_on_signals(listener, signals, options, { _ms => http.TickAction.Continue })?
+        } catch {
+            std.sys.IoError { .. } => {
+                std.sys.Stdio.eprintln("tinylm-infer: server io error")
+                return 1
+            }
+            _ => {
+                std.sys.Stdio.eprintln("tinylm-infer: HTTP route table conflict")
+                return 1
+            }
+        }
+    }
+    0
+}

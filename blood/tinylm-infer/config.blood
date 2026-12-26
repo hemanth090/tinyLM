@@ -1,0 +1,86 @@
+namespace tinylm
+
+/// Model section of manifest.json.
+@derive(std.Json)
+pub struct ModelConfig {
+    pub name: str
+    pub vocab_size: u64
+    pub context_length: u64
+    pub n_layers: u64
+    pub d_model: u64
+    pub n_heads: u64
+    pub head_dim: u64
+    pub ffn_hidden: u64
+    pub tie_embeddings: bool
+    pub layernorm_eps: f64
+    pub activation: str
+    pub positional: str
+    pub head_bias: bool
+}
+
+/// One entry in the manifest tensor table.
+@derive(std.Json)
+pub struct TensorInfo {
+    pub name: str
+    pub shape: Vec<u64>
+    pub offset: u64
+    pub n_elements: u64
+}
+
+/// manifest.json: the only description of model.bin that Blood needs.
+@derive(std.Json)
+pub struct Manifest {
+    pub format_version: u64
+    pub model: ModelConfig
+    pub dtype: str
+    pub byte_order: str
+    pub total_elements: u64
+    pub total_bytes: u64
+    pub tensors: Vec<TensorInfo>
+    pub tokenizer: str
+    pub checkpoint_step: u64
+    pub val_loss: Option<f64>
+}
+
+/// tokenizer.json: byte-level BPE merges in rank order.
+@derive(std.Json)
+pub struct TokenizerFile {
+    pub format_version: u64
+    pub vocab_size: u64
+    pub num_merges: u64
+    pub merges: Vec<Vec<u64>>
+    pub tokens_b64: Vec<str>
+}
+
+pub fn load_manifest(path: str) -> Manifest needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed, std.json.Bad } {
+    let text = std.sys.Fs.read_text(path)?
+    std.json.decode<Manifest>(text)?
+}
+
+pub fn load_tokenizer_file(path: str) -> TokenizerFile needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed, std.json.Bad } {
+    let text = std.sys.Fs.read_text(path)?
+    std.json.decode<TokenizerFile>(text)?
+}
+
+test "manifest decodes" {
+    provide { std.sys.Host } {
+        let m = load_manifest("/Users/hemanth/Desktop/TinyLM/models/tinylm-1m/export/manifest.json")?
+        assert m.format_version == 1
+        assert m.model.name == "tinylm-1m"
+        assert m.model.vocab_size == 1024
+        assert m.model.n_layers == 4
+        assert m.model.d_model == 128
+        assert m.tensors.len() == 52
+        assert m.tensors[0].name == "wte.weight"
+        assert m.tensors[0].n_elements == 131072
+    }
+}
+
+test "tokenizer file decodes" {
+    provide { std.sys.Host } {
+        let t = load_tokenizer_file("/Users/hemanth/Desktop/TinyLM/models/tinylm-1m/export/tokenizer.json")?
+        assert t.vocab_size == 1024
+        assert t.merges.len() == 768
+        assert t.merges[0].len() == 2
+    }
+}

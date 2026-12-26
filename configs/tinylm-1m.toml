@@ -1,0 +1,37 @@
+# TinyLM-1M: tiny smoke-test model. Proves the whole pipeline end-to-end in seconds
+# before spending time on the 30M run.
+# 4 blocks x 128 wide, 4 heads x 32, FFN 512, vocab 1024, context 256, tied embeddings.
+# Expected parameter count: 957,184 (verified in code at startup).
+
+[model]
+name = "tinylm-1m"
+vocab_size = 1024
+context_length = 256
+n_layers = 4
+d_model = 128
+n_heads = 4
+ffn_hidden = 512
+dropout = 0.1
+layernorm_eps = 1e-5
+tie_embeddings = true
+expected_params = 957184
+
+[tokenizer]
+# byte-level BPE: 256 raw bytes + (vocab_size - 256) merges
+vocab_size = 1024
+pretokenizer = "gpt2"
+
+[train]
+batch_size = 32
+lr = 1.0e-3
+min_lr = 1.0e-4
+warmup_steps = 50
+weight_decay = 0.1
+grad_clip = 1.0
+max_steps = 600
+eval_every = 50
+eval_batches = 20
+sample_every = 150
+val_fraction = 0.05
+seed = 1337
+device = "mps"

@@ -1,0 +1,21 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+*.egg-info/
+
+# data & artifacts (never commit the PDF, shards, or model weights)
+data/raw/
+data/processed/
+models/
+runs/
+
+# blood build outputs / caches
+.blood/
+blood/tinylm-infer/bin/
+blood/tinylm-infer/.blood/
+.tools/
+
+# raw DataDesigner run artifacts (generated datasets are kept as sft/*.jsonl)
+sft/dd_artifacts*/
+.DS_Store

@@ -1,0 +1,112 @@
+namespace tinylm
+
+/// Dot product of two f32 slices using 8-wide SIMD with a scalar tail.
+pub fn dot_at(a: [f32], ao: u64, b: [f32], bo: u64, n: u64) -> f32 {
+    let i: u64 = 0
+    let acc = std.simd.f32x8.splat(0.0f32)
+    while i + 8 <= n {
+        let va = std.simd.f32x8.load_slice(a, ao + i)
+        let vb = std.simd.f32x8.load_slice(b, bo + i)
+        acc = std.simd.f32x8.fma(va, vb, acc)
+        i += 8
+    }
+    let sum = std.simd.f32x8.reduce_add(acc)
+    while i < n {
+        sum += a[ao + i] * b[bo + i]
+        i += 1
+    }
+    sum
+}
+
+/// Read n little-endian f32 values from a byte buffer starting at `offset`.
+pub fn read_f32_vec(bytes: [u8], offset: u64, n: u64) -> Vec<f32> {
+    let out = Vec.with_capacity<f32>(n)
+    for i in 0..n {
+        let p = offset + i * 4
+        let bits: u32 = bytes[p].to_u32()
+            | (bytes[p + 1].to_u32() << 8)
+            | (bytes[p + 2].to_u32() << 16)
+            | (bytes[p + 3].to_u32() << 24)
+        out.push(std.f32.from_bits(bits))
+    }
+    out
+}
+
+/// y = x @ W^T + b, where x is (rows, in_dim), W is (out_dim, in_dim), b is (out_dim).
+pub fn linear(x: [f32], w: [f32], b: [f32], rows: u64, in_dim: u64, out_dim: u64, has_bias: bool) -> Vec<f32> {
+    let out = Vec.with_capacity<f32>(rows * out_dim)
+    for r in 0..rows {
+        let xo = r * in_dim
+        for o in 0..out_dim {
+            let acc = dot_at(x, xo, w, o * in_dim, in_dim)
+            if has_bias {
+                out.push(acc + b[o])
+            } else {
+                out.push(acc)
+            }
+        }
+    }
+    out
+}
+
+/// LayerNorm over rows of width d; affine weight w and bias b.
+pub fn layer_norm(x: [f32], w: [f32], b: [f32], rows: u64, d: u64, eps: f32) -> Vec<f32> {
+    let out = Vec.with_capacity<f32>(rows * d)
+    let df = d.to_f32()
+    let epsf = eps
+    for r in 0..rows {
+        let base = r * d
+        let sum: f32 = 0.0
+        for i in 0..d {
+            sum += x[base + i]
+        }
+        let mean = sum / df
+        let var: f32 = 0.0
+        for i in 0..d {
+            let diff = x[base + i] - mean
+            var += diff * diff
+        }
+        let inv = 1.0f32 / std.f32.sqrt(var / df + epsf)
+        for i in 0..d {
+            out.push((x[base + i] - mean) * inv * w[i] + b[i])
+        }
+    }
+    out
+}
+
+pub fn gelu_tanh(x: f32) -> f32 {
+    let c = 0.7978845608f32
+    let x3 = x * x * x
+    0.5f32 * x * (1.0f32 + std.f32.tanh(c * (x + 0.044715f32 * x3)))
+}
+
+pub fn add_inplace(mut a: Vec<f32>, b: [f32]) {
+    for i in 0..a.len() {
+        a[i] = a[i] + b[i]
+    }
+}
+
+test "dot and linear match hand math" {
+    let a = [1.0f32, 2.0f32, 3.0f32]
+    let b = [4.0f32, 5.0f32, 6.0f32]
+    assert dot_at(a, 0, b, 0, a.len()) == 32.0f32
+    let x = [1.0f32, 2.0f32, 3.0f32, 4.0f32]  // one row, in_dim 2? two rows of 2
+    let w = [2.0f32, 0.0f32, 0.0f32, 2.0f32]
+    let bias = [1.0f32, -1.0f32]
+    let y = linear(x, w, bias, 2, 2, 2, true)
+    assert y[0] == 3.0f32
+    assert y[1] == 3.0f32
+    assert y[2] == 7.0f32
+    assert y[3] == 7.0f32
+}
+
+test "layer norm" {
+    let x = [1.0f32, 2.0f32, 3.0f32]
+    let w = [1.0f32, 1.0f32, 1.0f32]
+    let b = [0.0f32, 0.0f32, 0.0f32]
+    let y = layer_norm(x, w, b, 1, 3, 0.00001f32)
+    // mean 2, var 2/3
+    assert std.f32.sqrt(2.0f32 / 3.0f32 + 0.00001f32) > 0.0f32
+    assert y[0] < y[1]
+    assert y[1] < y[2]
+}
